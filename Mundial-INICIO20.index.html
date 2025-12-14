@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronómetro regresivo</title>
+
+<!-- =====================================================
+BLOQUE 0: Fuentes y librerías
+===================================================== -->
+<link href="https://fonts.cdnfonts.com/css/seven-segment" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+<style>
+  :root {
+    --accent: #9818C7;
+  }
+  /* =====================================================
+     BLOQUE 0A: Estilos base globales
+  ====================================================== */
+  body {
+    background-color: #0e1a2b;
+    color: #f0f0f0;
+    font-family: 'Seven Segment', monospace;
+    margin: 0;
+    padding-top: 120px; /* <<< ajustado porque ahora tenés una barra fija */
+    font-size: 3rem;
+    letter-spacing: 3px;
+    transition: background-color 0.4s, color 0.4s;
+    overflow-x: hidden; /* evita desbordes horizontales iniciales en móvil */
+  }
+
+  html { overflow-x: hidden; }
+
+  /* =====================================================
+     IMAGEN FONDO
+  ====================================================== */
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url('https://raw.githubusercontent.com/luciotato1984/copa/8cf88464b0c1d1befbfdd9a52c899609201483ca/copa2.jfif');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    opacity: 0.30;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* =====================================================
+     BARRA SUPERIOR FIJA (NUEVO) quiero ponerle noticias que pasen de izquierda a derecha. estilo "último momento" 
+  ====================================================== */
+  .top-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  background-color: rgba(19, 41, 61, 0.75); /* color oscuro + transparencia más opaca */
+  backdrop-filter: blur(6px);
+  border-bottom: 2px solid var(--accent, #9818C7);
+  height: 40px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 18px;
+  z-index: 1000;
+  }
+
+  .top-bar button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    color: inherit;
+    transition: transform 0.2s, color 0.4s;
+    font-family: 'Quicksand', sans-serif;
+  }
+
+  /* Widget clima en barra superior */
+  .weather-widget {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: auto;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 0.85rem;
+    color: inherit;
+    min-width: 140px;
+  }
+
+  .weather-icon {
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+
+  .weather-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .weather-city {
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+
+  .weather-temp {
+    font-size: 0.75rem;
+    opacity: 0.9;
+  }
+
+  .temp-toggle {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-size: 0.8rem;
+    color: inherit;
+    background: rgba(255,255,255,0.08);
+    cursor: pointer;
+    transition: transform 0.2s, background-color 0.3s, color 0.3s;
+  }
+
+  .temp-toggle:hover {
+    background: rgba(255,255,255,0.12);
+    transform: scale(1.03);
+  }
+
+  .temp-toggle:active {
+    transform: scale(0.96);
+  }
+
+  /* Solo aplicar hover en dispositivos con hover real (evita quedarse agrandado en móvil) */
+  @media (hover: hover) and (pointer: fine) {
+    .top-bar button:hover {
+      transform: scale(1.18);
+    }
+  }
+
+  /* Feedback táctil breve sin dejarlo agrandado al soltar */
+  .top-bar button:active {
+    transform: scale(0.97);
+  }
+
+  @media (max-width: 768px) {
+    .weather-widget {
+      font-size: 0.75rem;
+      min-width: 120px;
+      gap: 6px;
+    }
+    .weather-icon {
+      font-size: 1rem;
+    }
+    .weather-city {
+      font-size: 0.7rem;
+    }
+    .weather-temp {
+      font-size: 0.65rem;
+    }
+    .temp-toggle {
+      font-size: 0.7rem;
+      padding: 3px 6px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .weather-widget {
+      font-size: 0.65rem;
+      min-width: 100px;
+      gap: 4px;
+    }
+    .weather-icon {
+      font-size: 0.9rem;
+    }
+    .temp-toggle {
+      font-size: 0.65rem;
+      padding: 2px 5px;
+    }
+  }
+
+  /* =====================================================
+     BLOQUE 2A: Contenedor título + cronómetro centrado
+  ====================================================== */
+  .title-countdown-container {
+    display: flex;
+    flex-direction: column;  
+    justify-content: center; 
+    align-items: center;     
+    gap: 2rem;
+    width: 100%;
+  }
+
+  h1 {
+    font-family: 'Saira Stencil One', sans-serif;
+    font-size: 4.6rem;
+    margin: 0;
+    letter-spacing: 3px;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  #countdown {
+    font-family: 'Seven Segment', monospace;
+    font-size: 3rem;
+    text-align: center;
+  }
+
+  /* =====================================================
+     BLOQUE NUEVO: Pestañas
+  ====================================================== */
+  .tabs-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 3rem;
+    width: 100%;
+    font-family: 'Quicksand', sans-serif;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 0.7rem 0.5rem;
+    cursor: pointer;
+    border-top: 1px solid var(--accent);
+    border-right: 1px solid var(--accent);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    margin-right: 10px;
+    transition: all 0.3s;
+    color: #f4f4f4;
+    font-size: 0.95rem;
+    text-align: center;
+  }
+
+  .tab:last-child {
+    margin-right: 0;
+  }
+
+  .tab.active {
+    font-weight: bold;
+    border-top: 6px solid var(--accent);
+    border-right: 1px solid var(--accent);
+    border-left: 1px solid var(--accent);
+  }
+
+  /* Contenido de pestañas */
+  .tab-content {
+    display: none;
+    position: absolute;
+    width: 100%;
+    margin-top: 1rem;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 1.05rem;
+    text-align: center;
+    left: 0;
+    right: 0;
+  }
+
+  .tab-content.active {
+    display: block;
+    position: relative;
+  }
+
+  /* =====================================================
+     MODO CLARO
+  ====================================================== */
+  body.light {
+    --accent: #0e5c11;
+    background-color: #c4be7d;
+    color: #0e1a2b;
+  }
+
+  /* Ajustes específicos para la barra superior en modo claro
+     (se aprovechan las reglas base definidas arriba; aquí solo
+     sobrescribimos colores/efectos que cambian en light mode) */
+  body.light .top-bar {
+    background-color: rgba(147, 163, 185, 0.167);
+    border-bottom: 2px solid var(--accent);
+    backdrop-filter: blur(6px);
+  }
+
+  body.light .tab {
+    border-color: var(--accent);
+    color: #000205;
+  }
+
+  body.light .tab.active {
+    border-top: 6px solid var(--accent);
+    border-right: 1px solid var(--accent);
+    border-left: 1px solid var(--accent);
+  }
+
+  /* =====================================================
+     ADAPTABILIDAD
+  ====================================================== */
+  @media (max-width: 768px) {
+    body {
+      font-size: 1.4rem;
+      padding-top: 120px; /* la barra ocupa más en móvil */
+    }
+    h1 { font-size: 2.2rem; }
+    #countdown { font-size: 2.5rem; }
+    .tabs-container {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .tab { width: 80%; margin-right: 0; border-radius: 10px; }
+    /* Móvil: hacer que los contenidos sean estáticos y se muestren solo cuando tienen .active */
+    .tab-content {
+      position: static;
+      width: 100%;
+      margin-top: 0.6rem;
+      margin-bottom: 1.2rem;
+      display: none;
+      text-align: left;
+      padding: 0 6%;
+    }
+    .tab-content.active {
+      display: block;
+    }
+  }
+
+  @media (max-width: 480px) {
+    body { font-size: 1.2rem; padding-top: 120px; }
+    h1 { font-size: 1.8rem; }
+    #countdown { font-size: 2rem; }
+    .tab { font-size: 0.9rem; }
+  }
+
+  /* =====================================================
+     FRAGMENTO: Ciudades y estadios (estilos globales)
+  ====================================================== */
+  .fragment-cities {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 1rem;
+    color: inherit;
+  }
+
+  .fragment-cities .container {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fragment-cities h2 {
+    text-align: center;
+    margin: 0 0 12px;
+    position: relative;
+    z-index: 20;
+  }
+
+  .fragment-cities .city-card {
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(1px);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 10;
+  }
+
+  .fragment-cities .city-header {
+    padding: 10px 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(23, 114, 27, 0.18);
+    position: relative;
+    z-index: 11;
+    background: inherit;
+    text-align: left;
+  }
+
+  .fragment-cities .city-header:hover {
+    background: rgba(23, 114, 27, 0.12);
+  }
+
+  .fragment-cities .city-content {
+    max-height: 0;
+    overflow: hidden;
+    padding: 0 12px;
+    transition: max-height 0.45s ease, padding 0.25s ease;
+    position: relative;
+    z-index: 10;
+  }
+
+  .fragment-cities .city-content.open {
+    padding: 12px;
+    max-height: 1200px;
+    overflow: visible;
+  }
+
+  .fragment-cities .city-content img {
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .fragment-cities .city-content p {
+    margin: 0 0 8px;
+  }
+
+  @media (max-width: 768px) {
+    .fragment-cities .city-card {
+      position: relative;
+    }
+    .fragment-cities .city-header {
+      position: sticky;
+      top: 120px;
+      z-index: 12;
+      background: rgba(19, 41, 61, 0);
+      backdrop-filter: blur(4px);
+    }
+    .fragment-cities .city-content img {
+      height: 220px;
+      object-fit: cover;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .fragment-cities .city-header {
+      font-size: 0.95rem;
+      position: sticky;
+      top: 120px;
+      z-index: 12;
+      background: rgba(19, 41, 61, 0);
+      backdrop-filter: blur(4px);
+    }
+    .fragment-cities .city-card {
+      overflow: visible;
+    }
+  }
+
+  /* =====================================================
+     FRAGMENTO: Calendario/Cronograma (estilos globales)
+  ====================================================== */
+  .fragment-schedule {
+    font-family: 'Quicksand', sans-serif;
+    color: inherit;
+  }
+
+  .fragment-schedule .calendar-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 2rem auto;
+  }
+
+  .fragment-schedule .calendar-image {
+    width: 90%;
+    max-width: 1000px;
+    border-radius: 12px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+    transition: transform 0.3s ease;
+    opacity: 0.8;
+  }
+
+  .fragment-schedule .calendar-image:hover {
+    transform: scale(1.02);
+  }
+
+  .fragment-schedule .calendar-caption {
+    font-size: 0.9rem;
+    margin-top: 0.6rem;
+  }
+
+  .fragment-schedule .modal {
+    display: none;
+    position: fixed;
+    z-index: 1200;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.85);
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fragment-schedule .modal img {
+    width: 95%;
+    max-width: 1400px;
+    border-radius: 10px;
+  }
+
+  .fragment-schedule .close-btn {
+    position: absolute;
+    top: 18px;
+    right: 22px;
+    font-size: 2rem;
+    color: white;
+    cursor: pointer;
+  }
+
+  @media (max-width: 768px) {
+    .fragment-schedule .calendar-image {
+      max-height: 600px;
+      object-fit: cover;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- =====================================================
+BLOQUE 1: BARRA SUPERIOR FIJA
+===================================================== -->
+<div class="top-bar">
+  <div class="weather-widget">
+    <button id="temp-toggle" class="temp-toggle">°C</button>
+    <span class="weather-icon" id="weather-icon">☀️</span>
+    <div class="weather-info">
+      <div class="weather-city" id="weather-city">Cargando...</div>
+      <div class="weather-temp" id="weather-temp">--°C</div>
+    </div>
+  </div>
+  <button id="lang-toggle">EN</button>
+  <button id="mode-toggle"><i class="bi bi-sun"></i></button>
+</div>
+
+<!-- =====================================================
+BLOQUE 2: Títulos y cronómetro centrados
+===================================================== -->
+<div class="title-countdown-container">
+  <h1 id="title-es">Mundial</h1>
+  <h1 id="title-en" style="display:none;">Road to World Cup</h1>
+  <div id="countdown"></div>
+</div>
+
+<!-- =====================================================
+BLOQUE 3: Pestañas
+===================================================== -->
+<div class="tabs-container">
+  <div class="tab active" data-tab="tab1" id="tab1-es">Ciudades y estadios anfitriones</div>
+  <div class="tab" data-tab="tab2" id="tab2-es">Cronograma</div>
+  <div class="tab" data-tab="tab3" id="tab3-es">Clasificados</div>
+
+  <div class="tab active" data-tab="tab1" id="tab1-en" style="display:none;">Host cities and stadiums</div>
+  <div class="tab" data-tab="tab2" id="tab2-en" style="display:none;">Schedule</div>
+  <div class="tab" data-tab="tab3" id="tab3-en" style="display:none;">Qualifying</div>
+</div>
+
+<div id="tabs-contents-wrapper">
+  <div class="tab-content" id="tab1-content">
+  <!-- Fragmento integrado: Ciudades y estadios (scoped) -->
+  <div class="fragment-cities">
+    <div class="container">
+      <!-- Título eliminado por redundancia con la pestaña -->
+      <div id="frag1-cities"></div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      const citiesData = [
+        { nameES: "México D.F.", nameEN: "Mexico City", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/112foto%206%20-%20Mexico%20DF.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/111foto%205%20-%20Estadio%20Azteca.jpg", descES: "El Estadio Azteca, uno de los más icónicos del mundo, será sede nuevamente del Mundial 2026.", descEN: "The legendary Estadio Azteca will once again host matches in 2026." },
+        { nameES: "Guadalajara", nameEN: "Guadalajara", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/114foto%208%20-%20Guadalajara.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/113foto%207%20-%20Estadio%20Akron.jpg", descES: "El Estadio Akron será una de las sedes mexicanas del torneo.", descEN: "Akron Stadium will be one of the Mexican venues." },
+        { nameES: "Monterrey", nameEN: "Monterrey", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/116foto%2032%20-%20monterrey.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/115foto%2031%20-%20estadio%20bbva%20-%20monterrey.jpg", descES: "El Estadio BBVA albergará partidos en el norte de México.", descEN: "BBVA Stadium will host matches in northern Mexico." },
+        { nameES: "Miami", nameEN: "Miami", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/118foto%209%20-%20Miami.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/117foto%2010%20-%20Hard%20Rock%20Stadium.jpg", descES: "El Hard Rock Stadium será el escenario de varios encuentros en Florida.", descEN: "Hard Rock Stadium will host several matches in Florida." },
+        { nameES: "Houston", nameEN: "Houston", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/120foto%2018%20-%20Houston.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/119foto%2017%20-%20Houston%20Stadium.jfif", descES: "El NRG Stadium será sede del Mundial 2026 en Texas.", descEN: "NRG Stadium will host World Cup matches in Texas." },
+        { nameES: "Atlanta", nameEN: "Atlanta", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/124foto%2011%20-%20Atlanta.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/123foto%2012%20-%20Mercedes%20Benz%20Stadium%20-%20Atlanta.jpg", descES: "El Mercedes-Benz Stadium será una de las principales sedes estadounidenses.", descEN: "Mercedes-Benz Stadium will be one of the key US venues." },
+        { nameES: "Dallas", nameEN: "Dallas", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/122foto%2016%20-%20Dallas.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/121foto%2015%20-%20AT&T%20Stadium%20-%20Dallas.jpg", descES: "El AT&T Stadium en Arlington será sede de varios partidos.", descEN: "AT&T Stadium in Arlington will host several matches." },
+        { nameES: "Los Angeles", nameEN: "Los Angeles", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/126foto%2022%20-%20Los%20Angeles.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/125foto%2021%20-%20SoFi%20Stadium.jpg", descES: "El moderno SoFi Stadium recibirá partidos del Mundial 2026.", descEN: "The modern SoFi Stadium will host 2026 World Cup matches." },
+        { nameES: "San Francisco", nameEN: "San Francisco", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/128foto%2028%20-%20san%20francisco.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/127foto%2027%20-%20levis%20stadium.jpg", descES: "Uno de los estadios más laaaacaaaas de la costa oeste.", descEN: "Levi's Stadium will host matches on the West Coast." },
+        { nameES: "Kansas City", nameEN: "Kansas City", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/130foto%2020%20-%20Kansas%20City.jpeg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/129foto%2019%20-%20Arrowhead%20Stadium%20-%20Kansas.jpg", descES: "Arrowhead Stadium representará al centro de Estados Unidos.", descEN: "Arrowhead Stadium will represent the central US region." },
+        { nameES: "Filadelfia", nameEN: "Philadelphia", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/132foto%2026%20-%20filadelfia.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/131foto%2025%20-%20lincoln%20financial%20field.jpg", descES: "Lincoln Financial Field será sede en la costa este.", descEN: "Lincoln Financial Field will host matches on the East Coast." },
+        { nameES: "Nueva York / Nueva Jersey", nameEN: "New York / New Jersey", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/134foto%2024%20-%20new%20york.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/133foto%2023%20-%20MetLife%20Stadium.jpg", descES: "El MetLife Stadium será uno de los más importantes del torneo.", descEN: "MetLife Stadium will be one of the tournament's main venues." },
+        { nameES: "Boston", nameEN: "Boston", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/136foto%2014%20-%20Boston.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/135foto%2013%20-%20Gillette%20Stadium%20-%20Boston.jpeg", descES: "Gillette Stadium, en Foxborough, albergará encuentros del Mundial.", descEN: "Gillette Stadium in Foxborough will host World Cup matches." },
+        { nameES: "Seattle", nameEN: "Seattle", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/138foto%2030%20-%20Seattle.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/137foto%2029%20-%20Lumen%20Field.jpg", descES: "Lumen Field será sede en el noroeste de los Estados Unidos.", descEN: "Lumen Field will host matches in the US northwest." },
+        { nameES: "Toronto", nameEN: "Toronto", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/140foto%204%20-%20Toronto.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/139foto%203%20-%20TorontoStadium.jpg", descES: "BMO Field representará a Canadá en la Copa del Mundo.", descEN: "BMO Field will represent Canada in the World Cup." },
+        { nameES: "Vancouver", nameEN: "Vancouver", cityImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/142foto%202%20-%20Vancouver.jpg", stadiumImg: "https://raw.githubusercontent.com/luciotato1984/16est-ciud/main/141foto%201%20-%20BC%20Place%20Vancouver.jpg", descES: "BC Place será sede de partidos en el oeste de Canadá.", descEN: "BC Place will host matches in western Canada." }
+      ];
+      const container = document.getElementById('frag1-cities');
+      function renderCities(lang){
+        container.innerHTML = '';
+        citiesData.forEach(city => {
+          const card = document.createElement('div');
+          card.className = 'city-card';
+          card.innerHTML = `<div class="city-header">${lang === 'ES' ? city.nameES : city.nameEN}</div><div class="city-content"><img src="${city.cityImg}" alt="${city.nameES} ciudad"><img src="${city.stadiumImg}" alt="${city.nameES} estadio"><p>${lang === 'ES' ? city.descES : city.descEN}</p></div>`;
+          container.appendChild(card);
+        });
+      }
+      document.addEventListener('click', e => {
+        if (e.target.classList && e.target.classList.contains('city-header')) {
+          const content = e.target.nextElementSibling;
+          const open = container.querySelector('.city-content.open');
+          if (open && open !== content) open.classList.remove('open');
+          content.classList.toggle('open');
+        }
+      });
+      const langToggleBtn = document.getElementById('lang-toggle');
+      if (langToggleBtn) {
+        langToggleBtn.addEventListener('click', () => {
+          const currentLang = localStorage.getItem('lang') || 'ES';
+          const newLang = currentLang === 'ES' ? 'EN' : 'ES';
+          setTimeout(() => {
+            const effective = localStorage.getItem('lang') || newLang;
+            renderCities(effective === 'ES' ? 'ES' : 'EN');
+          }, 20);
+        });
+      }
+      const initLang = localStorage.getItem('lang') || 'ES';
+      renderCities(initLang === 'ES' ? 'ES' : 'EN');
+    })();
+  </script>
+  </div>
+  <div class="tab-content" id="tab2-content">
+  <!-- Fragmento integrado: Calendario (scoped) -->
+  <div class="fragment-schedule">
+    <div class="calendar-container">
+      <img src="https://raw.githubusercontent.com/luciotato1984/calendario/main/calendario-mundial-2026-474070-184644.jpg"
+           alt="Calendario FIFA World Cup 2026"
+           class="calendar-image"
+           id="frag-schedule-calendarImage">
+      <p class="calendar-caption" id="frag-schedule-caption-es">Fuente: <a href="https://www.fifa.com/fwc/matches" target="_blank">FIFA.com</a></p>
+      <p class="calendar-caption" id="frag-schedule-caption-en" style="display:none;">Source: <a href="https://www.fifa.com/fwc/matches" target="_blank">FIFA.com</a></p>
+    </div>
+
+    <div class="modal" id="frag-schedule-modal">
+      <span class="close-btn" id="frag-schedule-close">&times;</span>
+      <img src="https://raw.githubusercontent.com/luciotato1984/calendario/main/calendario-mundial-2026-474070-184644.jpg" alt="Calendario ampliado">
+    </div>
+
+    <script>
+      (function(){
+        const img = document.getElementById('frag-schedule-calendarImage');
+        const modal = document.getElementById('frag-schedule-modal');
+        const closeBtn = document.getElementById('frag-schedule-close');
+        const capEs = document.getElementById('frag-schedule-caption-es');
+        const capEn = document.getElementById('frag-schedule-caption-en');
+
+        function showModal(){ modal.style.display = 'flex'; }
+        function hideModal(){ modal.style.display = 'none'; }
+
+        if(img) img.addEventListener('click', showModal);
+        if(closeBtn) closeBtn.addEventListener('click', hideModal);
+        if(modal) modal.addEventListener('click', (e)=>{ if(e.target===modal) hideModal(); });
+
+        // Language sync: react to existing lang toggle and initial localStorage
+        function updateFragScheduleLanguage(lang){
+          if(!capEs || !capEn) return;
+          if(lang === 'ES'){
+            capEs.style.display = 'block'; capEn.style.display = 'none';
+          } else {
+            capEs.style.display = 'none'; capEn.style.display = 'block';
+          }
+        }
+
+        // init
+        const initLang = localStorage.getItem('lang') || 'ES';
+        updateFragScheduleLanguage(initLang === 'ES' ? 'ES' : 'EN');
+
+        // Hook into the main language button if exists
+        const mainLangBtn = document.getElementById('lang-toggle');
+        if(mainLangBtn){
+          mainLangBtn.addEventListener('click', () => {
+            const current = localStorage.getItem('lang') || 'ES';
+            const next = current === 'ES' ? 'EN' : 'ES';
+            // Give main handler a moment to update localStorage then sync
+            setTimeout(()=> updateFragScheduleLanguage(next), 30);
+          });
+        }
+      })();
+    </script>
+  </div>
+  </div>
+  <div class="tab-content" id="tab3-content">Contenido de Clasificados...</div>
+</div>
+
+<script>
+/* =====================================================
+   MODO OSCURO / LUZ
+===================================================== */
+const body = document.body;
+const modeToggle = document.getElementById('mode-toggle');
+const icon = modeToggle.querySelector('i');
+
+const savedMode = localStorage.getItem('theme');
+if (savedMode === 'light') {
+  body.classList.add('light');
+  icon.classList.replace('bi-sun', 'bi-moon');
+}
+
+modeToggle.addEventListener('click', () => {
+  body.classList.toggle('light');
+  const isLight = body.classList.contains('light');
+  icon.className = isLight ? 'bi bi-moon' : 'bi bi-sun';
+  localStorage.setItem('theme', isLight ? 'light' : 'dark');
+});
+
+/* =====================================================
+   IDIOMA EN / ES
+===================================================== */
+const langToggle = document.getElementById('lang-toggle');
+const titleES = document.getElementById('title-es');
+const titleEN = document.getElementById('title-en');
+
+const tabsES = document.querySelectorAll('[id$="-es"]');
+const tabsEN = document.querySelectorAll('[id$="-en"]');
+
+const savedLang = localStorage.getItem('lang') || 'ES';
+
+// Helper: devolver pestañas visibles (filtra display:none)
+function getVisibleTabs() {
+  return Array.from(document.querySelectorAll('.tab')).filter(t => {
+    try {
+      return window.getComputedStyle(t).display !== 'none';
+    } catch (e) {
+      return true;
+    }
+  });
+}
+
+function updateLanguage(lang) {
+  // Antes de cambiar de idioma, devolver todos los contenidos al wrapper
+  if (contentsWrapper) {
+    contents.forEach(c => {
+      if (!contentsWrapper.contains(c)) contentsWrapper.appendChild(c);
+    });
+  }
+
+  if (lang === 'ES') {
+    titleES.style.display = 'block';
+    titleEN.style.display = 'none';
+    tabsES.forEach(t => t.style.display = 'flex');
+    tabsEN.forEach(t => t.style.display = 'none');
+    langToggle.textContent = 'EN';
+  } else {
+    titleES.style.display = 'none';
+    titleEN.style.display = 'block';
+    tabsES.forEach(t => t.style.display = 'none');
+    tabsEN.forEach(t => t.style.display = 'flex');
+    langToggle.textContent = 'ES';
+  }
+
+  // Asegurar que sólo la primera pestaña VISIBLE tenga la clase active
+  const visibleTabs = getVisibleTabs();
+  visibleTabs.forEach(t => t.classList.remove('active'));
+  const firstVisible = visibleTabs[0] || null;
+  if (firstVisible) firstVisible.classList.add('active');
+
+  // Después de que el navegador haya aplicado los cambios de display,
+  // colocar el contenido correcto debajo de la pestaña visible
+  setTimeout(() => {
+    if (firstVisible) showTabContentFor(firstVisible);
+  }, 20);
+}
+
+langToggle.addEventListener('click', () => {
+  const currentLang = localStorage.getItem('lang') || 'ES';
+  const newLang = currentLang === 'ES' ? 'EN' : 'ES';
+  updateLanguage(newLang);
+  localStorage.setItem('lang', newLang);
+});
+
+/* =====================================================
+   WIDGET DE CLIMA CON OPEN-METEO
+===================================================== */
+const citiesWeather = [
+  { nameES: "México D.F.", nameEN: "Mexico City", lat: 19.4326, lon: -99.1332 },
+  { nameES: "Guadalajara", nameEN: "Guadalajara", lat: 20.6596, lon: -103.2597 },
+  { nameES: "Monterrey", nameEN: "Monterrey", lat: 25.6866, lon: -100.3161 },
+  { nameES: "Miami", nameEN: "Miami", lat: 25.7617, lon: -80.1918 },
+  { nameES: "Houston", nameEN: "Houston", lat: 29.7604, lon: -95.3698 },
+  { nameES: "Atlanta", nameEN: "Atlanta", lat: 33.7490, lon: -84.3880 },
+  { nameES: "Dallas", nameEN: "Dallas", lat: 32.7767, lon: -96.7970 },
+  { nameES: "Los Angeles", nameEN: "Los Angeles", lat: 34.0522, lon: -118.2437 },
+  { nameES: "San Francisco", nameEN: "San Francisco", lat: 37.7749, lon: -122.4194 },
+  { nameES: "Kansas City", nameEN: "Kansas City", lat: 39.0997, lon: -94.5786 },
+  { nameES: "Filadelfia", nameEN: "Philadelphia", lat: 39.9526, lon: -75.1652 },
+  { nameES: "Nueva York", nameEN: "New York", lat: 40.7128, lon: -74.0060 },
+  { nameES: "Boston", nameEN: "Boston", lat: 42.3601, lon: -71.0589 },
+  { nameES: "Seattle", nameEN: "Seattle", lat: 47.6062, lon: -122.3321 },
+  { nameES: "Toronto", nameEN: "Toronto", lat: 43.6532, lon: -79.3832 },
+  { nameES: "Vancouver", nameEN: "Vancouver", lat: 49.2827, lon: -123.1207 }
+];
+
+let currentWeatherIndex = 0;
+let tempUnit = localStorage.getItem('tempUnit') === 'F' ? 'F' : 'C';
+const weatherIcon = document.getElementById('weather-icon');
+const weatherCity = document.getElementById('weather-city');
+const weatherTemp = document.getElementById('weather-temp');
+const tempToggleBtn = document.getElementById('temp-toggle');
+
+function getWeatherIcon(code) {
+  // WMO Weather interpretation codes
+  if (code === 0) return '☀️'; // Clear sky
+  if (code === 1 || code === 2) return '🌤️'; // Mainly clear, partly cloudy
+  if (code === 3) return '☁️'; // Overcast
+  if (code === 45 || code === 48) return '🌫️'; // Foggy
+  if (code === 51 || code === 53 || code === 55) return '🌧️'; // Drizzle
+  if (code === 61 || code === 63 || code === 65) return '🌧️'; // Rain
+  if (code === 71 || code === 73 || code === 75 || code === 77 || code === 80 || code === 81 || code === 82) return '❄️'; // Snow
+  if (code === 85 || code === 86) return '🌨️'; // Snow showers
+  if (code === 95 || code === 96 || code === 99) return '⛈️'; // Thunderstorm
+  return '🌍'; // Default
+}
+
+async function updateWeatherDisplay() {
+  const city = citiesWeather[currentWeatherIndex];
+  const lang = localStorage.getItem('lang') || 'ES';
+  const cityName = lang === 'ES' ? city.nameES : city.nameEN;
+  const unitParam = tempUnit === 'F' ? 'fahrenheit' : 'celsius';
+  const unitSymbol = tempUnit === 'F' ? '°F' : '°C';
+  if (tempToggleBtn) tempToggleBtn.textContent = tempUnit === 'F' ? '°C' : '°F';
+  
+  try {
+    const response = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code&temperature_unit=${unitParam}`
+    );
+    const data = await response.json();
+    const current = data.current;
+    const temp = Math.round(current.temperature_2m);
+    const icon = getWeatherIcon(current.weather_code);
+    
+    weatherIcon.textContent = icon;
+    weatherCity.textContent = cityName;
+    weatherTemp.textContent = `${temp}${unitSymbol}`;
+  } catch (error) {
+    weatherIcon.textContent = '❌';
+    weatherCity.textContent = cityName;
+    weatherTemp.textContent = `--${unitSymbol}`;
+  }
+  
+  currentWeatherIndex = (currentWeatherIndex + 1) % citiesWeather.length;
+}
+
+// Actualizar clima inmediatamente y cada 10 segundos
+updateWeatherDisplay();
+setInterval(updateWeatherDisplay, 10000);
+
+// Actualizar ciudad cuando cambia idioma
+const langToggleBtn = document.getElementById('lang-toggle');
+if (langToggleBtn) {
+  langToggleBtn.addEventListener('click', () => {
+    setTimeout(updateWeatherDisplay, 50);
+  });
+}
+
+// Alternar entre °C y °F
+if (tempToggleBtn) {
+  tempToggleBtn.textContent = tempUnit === 'F' ? '°C' : '°F';
+  tempToggleBtn.addEventListener('click', () => {
+    tempUnit = tempUnit === 'C' ? 'F' : 'C';
+    localStorage.setItem('tempUnit', tempUnit);
+    tempToggleBtn.textContent = tempUnit === 'F' ? '°C' : '°F';
+    updateWeatherDisplay();
+  });
+}
+
+/* =====================================================
+   CRONÓMETRO
+===================================================== */
+const targetDate = new Date('2026-06-11T16:00:00');
+
+function updateCountdown() {
+  const now = new Date();
+  const diff = targetDate - now;
+
+  if (diff <= 0) {
+    countdown.textContent = '00:00:00:00';
+    clearInterval(timer);
+    return;
+  }
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+  const seconds = Math.floor((diff / 1000) % 60);
+
+  countdown.textContent =
+    `${days.toString().padStart(3,'0')}:` +
+    `${hours.toString().padStart(2,'0')}:` +
+    `${minutes.toString().padStart(2,'0')}:` +
+    `${seconds.toString().padStart(2,'0')}`;
+}
+
+const countdown = document.getElementById('countdown');
+const timer = setInterval(updateCountdown, 1000);
+updateCountdown();
+
+/* =====================================================
+   PESTAÑAS
+===================================================== */
+const tabs = document.querySelectorAll('.tab');
+const contents = document.querySelectorAll('.tab-content');
+const contentsWrapper = document.getElementById('tabs-contents-wrapper');
+
+// Ahora que `contentsWrapper` y `tabs` existen, aplicar idioma guardado
+updateLanguage(savedLang);
+
+function isMobile() {
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+
+function showTabContentFor(tab) {
+  const target = tab.getAttribute('data-tab');
+  const content = document.getElementById(`${target}-content`);
+  if (!content) return;
+
+  // Verificar si esta pestaña ya está activa (para toggle en móvil)
+  const isAlreadyActive = tab.classList.contains('active');
+
+  // Remove active from all
+  tabs.forEach(t => t.classList.remove('active'));
+  contents.forEach(c => c.classList.remove('active'));
+
+  // Si ya estaba activa y estamos en móvil, toggle (cerrar)
+  if (isAlreadyActive && isMobile()) {
+    return;
+  }
+
+  // Activate clicked tab
+  tab.classList.add('active');
+
+  if (isMobile()) {
+    // En móvil: primero mover TODOS los contenidos de vuelta al wrapper
+    contents.forEach(c => {
+      if (!contentsWrapper.contains(c)) {
+        contentsWrapper.appendChild(c);
+      }
+    });
+    
+    // Luego insertar el contenido activo justo después de su pestaña
+    tab.parentNode.insertBefore(content, tab.nextSibling);
+  } else {
+    // Desktop: mantener todos los contenidos en el wrapper
+    contents.forEach(c => {
+      if (!contentsWrapper.contains(c)) {
+        contentsWrapper.appendChild(c);
+      }
+    });
+  }
+
+  // Show the content
+  content.classList.add('active');
+}
+
+// Use event delegation on the tabs container to handle clicks reliably
+const tabsContainerEl = document.querySelector('.tabs-container');
+if (tabsContainerEl) {
+  tabsContainerEl.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    showTabContentFor(tab);
+  });
+}
+
+// Handle window resize: when switching between mobile/desktop, restore DOM
+let lastIsMobile = isMobile();
+window.addEventListener('resize', () => {
+  const nowMobile = isMobile();
+  if (nowMobile === lastIsMobile) return; // no change
+  lastIsMobile = nowMobile;
+
+  if (!nowMobile) {
+    // Desktop: mover todos los contenidos de vuelta al wrapper
+    contents.forEach(c => {
+      if (contentsWrapper && !contentsWrapper.contains(c)) contentsWrapper.appendChild(c);
+    });
+    // Ensure only the active content is visible
+    const activeTab = document.querySelector('.tab.active') || getVisibleTabs()[0];
+    tabs.forEach(t => t.classList.remove('active'));
+    contents.forEach(c => c.classList.remove('active'));
+    if (activeTab) {
+      activeTab.classList.add('active');
+      const target = activeTab.getAttribute('data-tab');
+      const content = document.getElementById(`${target}-content`);
+      if (content) content.classList.add('active');
+    }
+  } else {
+    // Mobile: mostrar la pestaña activa visible y su contenido
+    const visibleTabs = getVisibleTabs();
+    let activeTab = visibleTabs.find(t => t.classList.contains('active')) || visibleTabs[0];
+    if (activeTab) showTabContentFor(activeTab);
+  }
+});
+
+// Inicializar: mostrar la primera pestaña activa VISIBLE y colocar su contenido correcto
+document.addEventListener('DOMContentLoaded', () => {
+  // Buscar el primer tab activo que esté visible (no display:none)
+  let activeTab = null;
+  for (const tab of tabs) {
+    const style = window.getComputedStyle(tab);
+    if (style.display !== 'none' && tab.classList.contains('active')) {
+      activeTab = tab;
+      break;
+    }
+  }
+  // Si no hay active visible, usar el primer visible disponible
+  if (!activeTab) {
+    for (const tab of tabs) {
+      const style = window.getComputedStyle(tab);
+      if (style.display !== 'none') {
+        activeTab = tab;
+        break;
+      }
+    }
+  }
+  if (activeTab) showTabContentFor(activeTab);
+});
+</script>
+
+</body>
+</html>
